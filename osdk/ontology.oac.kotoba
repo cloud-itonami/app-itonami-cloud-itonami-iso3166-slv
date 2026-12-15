@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-slv
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.slvmarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-slv")
+  (:iri-base "https://itonami.cloud/ns/slv-market-entry-compliance#")
+
+  (class :slv-market-entry-compliance/ProcurementRegulation
+    (:extends [:kotoba/Resource])
+    (:implements [:slv-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :slv-market-entry-compliance/entityId)
+    (:required [:slv-market-entry-compliance/entityId :slv-market-entry-compliance/decreeNumber :slv-market-entry-compliance/officialGazetteId :slv-market-entry-compliance/enactedDate :slv-market-entry-compliance/isCurrent :slv-market-entry-compliance/repealedByDecree])
+    (:invariant "For any set of ProcurementRegulations sharing the same decreeNumber prefix, exactly one record must have isCurrent = true.")
+    (:meaning "Enforces that at most one ProcurementRegulation per decree lineage is marked isCurrent."))
+
+  (class :slv-market-entry-compliance/BusinessRegistration
+    (:extends [:kotoba/Resource])
+    (:implements [:slv-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :slv-market-entry-compliance/entityId)
+    (:required [:slv-market-entry-compliance/entityId :slv-market-entry-compliance/nitNumber :slv-market-entry-compliance/commercialName :slv-market-entry-compliance/registrationDate :slv-market-entry-compliance/isActive :slv-market-entry-compliance/legalForm])
+    (:invariant "All BusinessRegistration records must have globally unique nitNumber values.")
+    (:meaning "Guarantees that no two BusinessRegistration records share the same nitNumber."))
+
+  (class :slv-market-entry-compliance/ProcurementPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:slv-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :slv-market-entry-compliance/entityId)
+    (:required [:slv-market-entry-compliance/entityId :slv-market-entry-compliance/phaseCode :slv-market-entry-compliance/phaseLabel :slv-market-entry-compliance/sequenceOrder :slv-market-entry-compliance/isMandatory])
+    (:invariant "For any ProcurementRegulation, the governedPhases must have sequenceOrder values forming a contiguous range starting from 1 with no gaps.")
+    (:meaning "Ensures procurement phases within a regulation form a contiguous, gap-free sequence."))
+
+  (class :slv-market-entry-compliance/ComplianceActor
+    (:extends [:kotoba/Resource])
+    (:implements [:slv-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :slv-market-entry-compliance/entityId)
+    (:required [:slv-market-entry-compliance/entityId :slv-market-entry-compliance/actorRole :slv-market-entry-compliance/authorityLevel :slv-market-entry-compliance/delegationScope :slv-market-entry-compliance/isDelegated])
+    (:invariant "If isDelegated = true, then delegationScope must be a non-empty string; if isDelegated = false, delegationScope must be null or empty.")
+    (:meaning "Prevents a ComplianceActor from holding delegated authority beyond its declared scope."))
+
+  (class :slv-market-entry-compliance/StatuteFact
+    (:extends [:kotoba/Resource])
+    (:implements [:slv-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :slv-market-entry-compliance/entityId)
+    (:required [:slv-market-entry-compliance/entityId :slv-market-entry-compliance/factText :slv-market-entry-compliance/sourceDecree :slv-market-entry-compliance/verificationStatus :slv-market-entry-compliance/lastVerifiedAt])
+    (:invariant "Any StatuteFact with verificationStatus = 'verified' must have lastVerifiedAt within 365 days of the current timestamp.")
+    (:meaning "Flags statute facts that have not been re-verified within a defined recency window."))
+
+  (class :slv-market-entry-compliance/MarketEntryRegistry
+    (:extends [:kotoba/Resource])
+    (:implements [:slv-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :slv-market-entry-compliance/entityId)
+    (:required [:slv-market-entry-compliance/entityId :slv-market-entry-compliance/registrationRef :slv-market-entry-compliance/entryStatus :slv-market-entry-compliance/complianceScore :slv-market-entry-compliance/lastReviewDate])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A registry record tracking an entity's market-entry status and compliance posture within El Salvador's public-sector procurement framework."))
+
+  (relation :slv-market-entry-compliance/regulatesProcurementPhase
+    (:from :slv-market-entry-compliance/ProcurementRegulation)
+    (:to :slv-market-entry-compliance/ProcurementPhase)
+    (:foreign-key :slv-market-entry-compliance/entityId))
+
+  (relation :slv-market-entry-compliance/holdsBusinessRegistration
+    (:from :slv-market-entry-compliance/ComplianceActor)
+    (:to :slv-market-entry-compliance/BusinessRegistration)
+    (:foreign-key :slv-market-entry-compliance/entityId))
+
+  (relation :slv-market-entry-compliance/sourcesStatuteFact
+    (:from :slv-market-entry-compliance/ProcurementRegulation)
+    (:to :slv-market-entry-compliance/StatuteFact)
+    (:foreign-key :slv-market-entry-compliance/entityId))
+
+  (relation :slv-market-entry-compliance/tracksMarketEntry
+    (:from :slv-market-entry-compliance/BusinessRegistration)
+    (:to :slv-market-entry-compliance/MarketEntryRegistry)
+    (:foreign-key :slv-market-entry-compliance/entityId))
+
+  (relation :slv-market-entry-compliance/overseesComplianceActor
+    (:from :slv-market-entry-compliance/MarketEntryRegistry)
+    (:to :slv-market-entry-compliance/ComplianceActor)
+    (:foreign-key :slv-market-entry-compliance/entityId))
+
+  (action :slv-market-entry-compliance/verify-statute-fact
+    (:target :slv-market-entry-compliance/StatuteFact)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Re-verify a statute fact against the current Diario Oficial source and update the verification status and timestamp."))
+
+  (action :slv-market-entry-compliance/register-market-entry
+    (:target :slv-market-entry-compliance/MarketEntryRegistry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create or update a market-entry registry record for a business registration, computing the initial compliance score."))
+
+  (action :slv-market-entry-compliance/delegate-compliance-authority
+    (:target :slv-market-entry-compliance/ComplianceActor)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Assign or revoke delegated authority for a compliance actor, updating the delegation scope and isDelegated flag."))
+
+  (action :slv-market-entry-compliance/activate-procurement-phase
+    (:target :slv-market-entry-compliance/ProcurementPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Transition a procurement phase to active status within its governing regulation lifecycle."))
+
+  (action :slv-market-entry-compliance/suspend-business-registration
+    (:target :slv-market-entry-compliance/BusinessRegistration)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Mark a business registration as inactive and propagate the suspension to associated market-entry registry records."))
+
+)
