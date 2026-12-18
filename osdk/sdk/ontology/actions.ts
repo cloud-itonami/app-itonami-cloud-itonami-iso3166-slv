@@ -1,5 +1,3 @@
-export { activateProcurementPhase } from './actions/activateProcurementPhase.js';
-export { delegateComplianceAuthority } from './actions/delegateComplianceAuthority.js';
-export { registerMarketEntry } from './actions/registerMarketEntry.js';
-export { suspendBusinessRegistration } from './actions/suspendBusinessRegistration.js';
-export { verifyStatuteFact } from './actions/verifyStatuteFact.js';
+export { confirmTaxonomyScheme } from './actions/confirmTaxonomyScheme.js';
+export { recordCrosswalkEdge } from './actions/recordCrosswalkEdge.js';
+export { registerConceptNode } from './actions/registerConceptNode.js';
